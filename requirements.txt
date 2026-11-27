@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+httpx
+google-genai
+sqlalchemy
+psycopg2-binary
+pyjwt
+pytest

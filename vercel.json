@@ -1,0 +1,13 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/alerts",
+      "schedule": "0 3 * * *"
+    }
+  ],
+  "functions": {
+    "main.py": {
+      "includeFiles": "public/**"
+    }
+  }
+}

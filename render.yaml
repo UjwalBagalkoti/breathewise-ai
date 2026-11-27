@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: breathewise-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - {key: PYTHON_VERSION, value: 3.12.7}
+      - {key: SECRET_KEY, generateValue: true}
+      - {key: DATABASE_URL, fromDatabase: {name: breathewise-db, property: connectionString}}
+      - {key: GEMINI_API_KEY, sync: false}
+      - {key: OPENAQ_API_KEY, sync: false}
+databases:
+  - name: breathewise-db
+    plan: free
