@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BreatheWise AI · Air quality intelligence</title><meta name="description" content="Monitor, understand, predict and protect: live air quality, forecasts, route exposure and an AI advisor.">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4"></script>
+<style>
+:root{--bg:#0b1220;--card:#121a2b;--tx:#e6edf7;--mut:#94a3b8;--bd:#233050;--c:#64748b}
+@media(prefers-color-scheme:light){:root{--bg:#eef2f7;--card:#fff;--tx:#0f172a;--mut:#475569;--bd:#dbe3ee}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+a.skip{position:absolute;left:-999px}a.skip:focus{left:8px;top:8px;background:var(--card);padding:8px;z-index:9}
+:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;max-width:1100px;margin:auto}
+.logo{font-weight:800;font-size:1.2rem;margin-right:auto}.logo span{color:var(--c)}
+.srch{position:relative;flex:1 1 260px;max-width:420px}
+input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit}
+button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--c)}.pri{background:var(--c);color:#000;border-color:var(--c);font-weight:600}
+.dd{position:absolute;left:0;right:0;top:100%;z-index:5;display:grid}.dd button{text-align:left;border-radius:0}
+.chips{max-width:1100px;margin:0 auto;padding:0 16px 8px;display:flex;gap:6px;flex-wrap:wrap}
+main{max-width:1100px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{grid-column:span 12;background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:18px}
+@media(min-width:900px){.s7{grid-column:span 7}.s5{grid-column:span 5}}
+h2{margin:0 0 10px;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.hero{background:linear-gradient(135deg,color-mix(in srgb,var(--c) 30%,var(--card)),var(--card) 70%);display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.ring{--p:0;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;flex:none;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--bd) 0)}
+.ring b{width:122px;height:122px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:2.8rem}
+#cat{font-size:1.6rem;font-weight:800;color:var(--c)}.mut,small{color:var(--mut)}
+.pill{display:inline-block;background:color-mix(in srgb,var(--c) 18%,transparent);border-radius:99px;padding:3px 10px;margin:4px 6px 0 0;font-size:.9rem}
+#stale,#banner{background:#f59e0b;color:#000;border-radius:10px;padding:8px 12px;margin:8px 0}
+ul{list-style:none;margin:0;padding:0}#pol li{position:relative;display:flex;justify-content:space-between;padding:9px 0 11px}
+#pol i{position:absolute;left:0;bottom:2px;height:4px;border-radius:2px}
+.cw{height:230px}#map{height:320px;border-radius:12px}
+.m{border:2px solid #fff;border-radius:50%;min-width:34px;height:34px;display:grid;place-items:center;font-weight:700;color:#000;cursor:pointer}
+.sq{border-radius:8px;min-width:28px;height:28px;opacity:.85}dialog{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:16px}.unread{font-weight:700}#notes li{padding:4px 0}
+#areas li,#rout li{padding:4px 0;border-bottom:1px solid var(--bd)}
+#log{height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+#log p{margin:0;padding:8px 12px;border-radius:12px;max-width:90%;white-space:pre-wrap}
+.u{align-self:flex-end;background:var(--c);color:#000}.a{background:var(--bd)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row input{flex:1}
+select,textarea{padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit}a{color:inherit}#newsl li,#rl li,#ah li,#ar li{padding:4px 0;border-bottom:1px solid var(--bd)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* BreatheWise visual refresh */
+:root{--bg:#08111e;--card:#101d2d;--tx:#edf5f7;--mut:#9bb0bd;--bd:#26394a;--c:#38d6b4}
+body{background:radial-gradient(ellipse at 10% -10%,#153b48 0,transparent 38%),var(--bg);letter-spacing:.005em}
+header{position:sticky;top:0;z-index:8;max-width:1240px;padding:14px 20px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid color-mix(in srgb,var(--bd) 65%,transparent)}
+.logo{font-size:1.28rem;letter-spacing:-.04em}.logo span{color:#44dfbd}
+main{max-width:1240px;padding:24px 20px 56px;gap:18px}
+.chips{max-width:1240px;padding:10px 20px 0}
+.card{padding:22px;border-radius:20px;border-color:color-mix(in srgb,var(--bd) 82%,transparent);box-shadow:0 12px 36px #00000017;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.card:hover{border-color:color-mix(in srgb,var(--c) 38%,var(--bd));box-shadow:0 18px 42px #00000024}
+.card h2{font-size:.74rem;letter-spacing:.12em;color:var(--mut);margin-bottom:16px}
+.hero{min-height:245px;position:relative;overflow:hidden;background:linear-gradient(125deg,color-mix(in srgb,var(--c) 14%,var(--card)),var(--card) 64%)}
+.hero:after{content:"";position:absolute;width:230px;height:230px;border-radius:50%;right:-90px;top:-110px;border:1px solid color-mix(in srgb,var(--c) 22%,transparent);box-shadow:0 0 0 24px color-mix(in srgb,var(--c) 4%,transparent),0 0 0 48px color-mix(in srgb,var(--c) 3%,transparent);pointer-events:none}
+.ring{width:162px;height:162px;filter:drop-shadow(0 8px 18px color-mix(in srgb,var(--c) 18%,transparent))}
+.ring b{width:132px;height:132px;font-size:3rem}
+#place{font-size:1.65rem;letter-spacing:-.035em}
+#cat{font-size:1.45rem;letter-spacing:-.025em}
+.pill{background:color-mix(in srgb,var(--c) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c) 24%,var(--bd));padding:5px 11px;font-size:.84rem}
+b}��h��춻�q�^ta:s.map((x,i)=>x.forecast||s[i+1]?.forecast?x.aqi:null),borderColor:COL[g?.level??0],borderDash:[6,4],pointRadius:0}]},options:{maintainAspectRatio:false,scales:{x:{ticks:{maxTicksLimit:8}}}}});
+
+ }catch{$('#cat').textContent='Data unavailable — try again shortly'}
+}
+async function areas(){const d=(await api('/api/areas')).sort((a,b)=>(a.aqi??999)-(b.aqi??999));
+ $('#areas').innerHTML=d.map(x=>`<li>${x.name}: <b>${x.aqi??'n/a'}</b> ${x.category??''}</li>`).join('');
+ d.forEach(x=>{const e=document.createElement('div');e.className='m sq';e.textContent=x.aqi??'?';e.style.background=COL[x.level]??'#ccc';e.title=`${x.name}: ${x.category??'no data'}`;new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map)})}
+suggest($('#dest'),$('#dl'),p=>{dest=p;$('#dest').value=p.name});
+$('#rf').onsubmit=async e=>{e.preventDefault();if(!dest)return;$('#rout').textContent='Comparing routes…';
+ try{const r=await api(`/api/route?a_lat=${pos.lat}&a_lon=${pos.lon}&b_lat=${dest.lat}&b_lon=${dest.lon}&mode=${$('#mode').value}`);
+  rl.forEach(i=>{map.removeLayer(i);map.removeSource(i)});rl=[];const bd=new maplibregl.LngLatBounds(),ex=r.routes.map(x=>x.exposure_aqi).filter(x=>x!=null),separable=ex.length>1&&Math.max(...ex)-Math.min(...ex)>=10,best=r.routes.reduce((bi,x,i)=>x.exposure_aqi!=null&&(bi<0||x.exposure_aqi<r.routes[bi].exposure_aqi)?i:bi,-1);
+  r.routes.forEach((x,i)=>{const id='r'+i;map.addSource(id,{type:'geojson',data:{type:'Feature',geometry:x.geometry}});map.addLayer({id,type:'line',source:id,paint:{'line-color':separable&&i===best?'#22c55e':'#64748b','line-width':5,'line-opacity':.9}});rl.push(id);x.geometry.coordinates.forEach(c=>bd.extend(c))});
+  if(rl.length)map.fitBounds(bd,{padding:40});
+  $('#rout').innerHTML=r.routes.map((x,i)=>`<li>Route ${i+1}: ${x.km} km · ${x.min} min · exposure AQI <b>${x.exposure_aqi??'n/a'}</b></li>`).join('')+`<li>${r.verdict}</li>`;$('#rnote').textContent=r.note}
+ catch{$('#rout').textContent='Could not compare routes right now.'}};
+const log=$('#log'),add=(c,t)=>{const p=document.createElement('p');p.className=c;p.textContent=t;log.append(p);log.scrollTop=log.scrollHeight;return p};
+async function ask(m){add('u',m);const w=add('a','Thinking…');try{w.textContent=(await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:m,lat:pos.lat,lon:pos.lon})})).reply}catch(e){w.textContent=e===429?'Too many questions — please wait a minute.':e===503?'The advisor is not configured yet. Please contact the site owner.':e===502?'The advisor service is temporarily unavailable. Please try again shortly.':'Could not reach the advisor. Check your connection and try again.'}}
+$('#f').onsubmit=e=>{e.preventDefault();ask($('#q').value);$('#q').value=''};
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>ask(b.dataset.q));
+const ac=()=>{const v=$('#thr')?.value||150;$('#ac').innerHTML=tok?`<label>Alert me at <b>${esc(pos.name)}</b> when AQI reaches <input id="thr" type="number" min="50" max="500" value="${v}" style="width:90px"></label> <button id="setal" class="pri">Set alert</button>`:'Log in to save places and get alerts, even when this tab is closed.'};
+async function acct(){$('#acct').textContent=tok?'Log out':'Log in';
+ if(!tok){saved=[];chips();$('#notes').innerHTML='';$('#adm').hidden=true;return ac()}
+ try{saved=await api('/api/places');chips();ac();me();const n=await api('/api/notes');
+  $('#notes').innerHTML=n.map(x=>`<li class="${x.read?'':'unread'}">${esc(x.text)} <small>${new Date(x.ts*1000).toLocaleString()}</small></li>`).join('')||'<li><small>No alerts yet.</small></li>';
+  if(n.some(x=>!x.read))api('/api/notes/read',{method:'POST'})}catch(e){if(e===401)out()}}
+function out(){tok=null;store('tok',null);acct()}
+$('#acct').onclick=()=>tok?out():dlg.showModal();
+$('#af').onsubmit=async e=>{e.preventDefault();
+ try{const r=await api('/api/'+e.submitter.value,{method:'POST',headers:J,body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});tok=r.token;store('tok',tok);$('#err').textContent='';dlg.close();acct()}
+ catch(x){$('#err').textContent=x===409?'Email already registered':x===429?'Too many attempts, wait a minute':'Check your email and password (8+ characters)'}};
+$('#ac').onclick=async e=>{if(e.target.id!=='setal')return;const at=+$('#thr').value,p=saved.find(x=>x.name===pos.name);
+ await api(p?'/api/places/'+p.id:'/api/places',{method:p?'PUT':'POST',headers:J,body:JSON.stringify(p?{alert_at:at}:{name:pos.name,lat:pos.lat,lon:pos.lon,alert_at:at})}).catch(()=>{});acct()};
+$('#wipe').onclick=async()=>{if(tok&&confirm('Delete your account and all saved data?')){await api('/api/me',{method:'DELETE'});out()}};
+async function stations(){mk.forEach(m=>m.remove());mk=[];
+ const s=await api(`/api/stations?lat=${pos.lat}&lon=${pos.lon}`).catch(()=>[]),n=s[0];
+ $('#st').textContent=n?`Nearest station: ${n.name} · ${n.km} km · AQI ${n.aqi??'n/a'} · ${n.age_min} min old${n.stale?' (stale)':''}`:'No measured station data available here.';
+ s.forEach(x=>{const e=document.createElement('div');e.className='m';e.textContent=x.stale?'old':x.aqi??'?';e.style.background=x.stale||x.level==null?'#94a3b8':COL[x.level];e.title=`${x.name}: ${x.category??'no AQI'} (measured)`;mk.push(new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map))})}
+async function loadWx(){const w=await api(`/api/weather?lat=${pos.lat}&lon=${pos.lon}`).catch(()=>null);$('#wx').textContent=w?`🌡 ${w.temperature_2m}°C · 💧 ${w.relative_humidity_2m}% · 💨 ${w.wind_speed_10m} km/h`:''}
+let hc,rk=[];
+async function loadHist(){const h=await api(`/api/history?lat=${pos.lat}&lon=${pos.lon}&days=30`).catch(()=>null);hc?.destroy();
+ if(!h)return $('#hs').textContent='History unavailable right now.';
+ hc=new Chart($('#hchart'),{type:'bar',data:{labels:h.daily.map(d=>d.day.slice(5)),datasets:[{label:'Daily average AQI',data:h.daily.map(d=>d.avg),backgroundColor:h.daily.map(d=>COL[L(d.avg)])}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8}}}}});
+ $('#hs').textContent=`Worst day ${h.worst.day} (AQI ${h.worst.avg}) · best day ${h.best.day} (AQI ${h.best.avg})${h.trend?` · trend: ${h.trend} (last 7 days ${h.recent7} vs ${h.prev7} before)`:''}`}
+async function loadNews(){const n=await api('/api/news?city='+encodeURIComponent(pos.name.split(',')[0])).catch(()=>[]);
+ $('#newsl').innerHTML=n.map(x=>`<li><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a><br><small>${esc(x.source||'')} · ${esc((x.date||'').slice(0,16))}</small></li>`).join('')||'<li><small>No recent articles found.</small></li>'}
+async function loadReps(){rk.forEach(m=>m.remove());rk=[];const r=await api(`/api/reports?lat=${pos.lat}&lon=${pos.lon}`).catch(()=>[]);
+ $('#rl').innerHTML=r.map(x=>`<li>${esc(x.category.replace('_',' '))}: ${esc(x.text)} <small>${new Date(x.ts*1000).toLocaleString()}</small></li>`).join('')||'<li><small>No citizen reports nearby in the last 48 hours.</small></li>';
+ r.forEach(x=>{const e=document.createElement('div');e.textContent='📢';e.title=`Citizen observation: ${x.category}, ${x.text}`;rk.push(new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map))})}
+$('#rp').onsubmit=async e=>{e.preventDefault();if(!tok)return dlg.showModal();
+ try{await api('/api/reports',{method:'POST',headers:J,body:JSON.stringify({category:$('#rcat').value,text:$('#rt').value,lat:pos.lat,lon:pos.lon})});$('#rt').value='';$('#rm').textContent='Submitted for review. It will appear on the map after moderation.';loadReps()}
+ catch(x){$('#rm').textContent=x===409?'A similar report already exists nearby.':x===400?'Links and markup are not allowed.':x===429?'Too many reports, try later.':'Could not submit.'}};
+async function me(){const u=await api('/api/me').catch(()=>null);$('#adm').hidden=!u?.admin;if(u?.admin)adm()}
+async function adm(){const h=await api('/api/admin/health').catch(()=>null),r=await api('/api/admin/reports').catch(()=>[]);
+ $('#ah').innerHTML=h?[`Users ${h.users} · places ${h.saved_places} · alerts sent ${h.alerts_sent} · reports ${h.reports}`,`Open-Meteo ${h.providers.open_meteo?'OK':'DOWN'} (${h.providers.open_meteo_ms} ms) · OpenAQ key ${h.providers.openaq_configured?'set':'missing'} · Gemini key ${h.providers.gemini_configured?'set':'missing'}`,`AI requests (this instance) ${h.ai_requests_this_instance}`].map(t=>`<li>${t}</li>`).join(''):'';
+ $('#ar').innerHTML=r.map(x=>`<li>#${x.id} ${esc(x.category)} · ${esc(x.status)} · ${esc(x.text)} ${x.status==='pending'?`<button data-r="${x.id}" data-action="approve">Approve</button> `:''}${x.status!=='rejected'?`<button data-r="${x.id}" data-action="reject">Reject</button>`:''}</li>`).join('')}
+$('#ar').onclick=async e=>{const{id,action}=e.target.dataset;if(id&&action){await api('/api/admin/reports/'+id+'/'+action,{method:'POST'});adm();loadReps()}};
+acct();load();areas();setInterval(load,9e5);
+</script>
+</html>
