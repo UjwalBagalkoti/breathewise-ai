@@ -224,6 +224,7 @@ $('#refresh').onclick=()=>{load();stations();loadWx();loadHist();loadNews();load
 $('#closeDialog').onclick=()=>$('#dlg').close();
 if(!tok)$('#wipe').hidden=true;
 initMap();
+loadWx();loadHist();loadNews();loadReps();stations();
 async function areas(){const d=(await api('/api/areas')).sort((a,b)=>(a.aqi??999)-(b.aqi??999));
  $('#areas').innerHTML=d.map(x=>`<li>${x.name}: <b>${x.aqi??'n/a'}</b> ${x.category??''}</li>`).join('');
  d.forEach(x=>{const e=document.createElement('div');e.className='m sq';e.textContent=x.aqi??'?';e.style.background=COL[x.level]??'#ccc';e.setAttribute('role','img');e.setAttribute('aria-label',`${x.name}: AQI ${x.aqi??'unavailable'}, ${x.category??'no data'}`);new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map)})}
@@ -264,7 +265,7 @@ async function loadHist(){const h=await api(`/api/history?lat=${pos.lat}&lon=${p
  hc=new Chart($('#hchart'),{type:'bar',data:{labels:h.daily.map(d=>d.day.slice(5)),datasets:[{label:'Daily average AQI',data:h.daily.map(d=>d.avg),backgroundColor:h.daily.map(d=>COL[L(d.avg)])}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8}}}}});
  $('#hs').textContent=`Worst day ${h.worst.day} (AQI ${h.worst.avg}) · best day ${h.best.day} (AQI ${h.best.avg})${h.trend?` · trend: ${h.trend} (last 7 days ${h.recent7} vs ${h.prev7} before)`:''}`}
 async function loadNews(){const n=await api('/api/news?city='+encodeURIComponent(pos.name.split(',')[0])).catch(()=>[]);
- $('#newsl').innerHTML=n.map(x=>`<li><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a><br><small>${esc(x.source||'')} · ${esc((x.date||'').slice(0,16))}</small></li>`).join('')||'<li><small>No recent articles found.</small></li>'}
+ $('#newsl').innerHTML=n.map(x=>`<li><a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a><br><small>${esc(x.source||'')} · ${esc((x.date||'').slice(0,16))}</small></li>`).join('')||'<li><small>No recent articles found.</small></li>'}
 async function loadReps(){rk.forEach(m=>m.remove());rk=[];const r=await api(`/api/reports?lat=${pos.lat}&lon=${pos.lon}`).catch(()=>[]);
  $('#rl').innerHTML=r.map(x=>`<li>${esc(x.category.replace('_',' '))}: ${esc(x.text)} <small>${new Date(x.ts*1000).toLocaleString()}</small></li>`).join('')||'<li><small>No citizen reports nearby in the last 48 hours.</small></li>';
  r.forEach(x=>{const e=document.createElement('div');e.textContent='📢';e.setAttribute('role','img');e.setAttribute('aria-label',`Citizen observation: ${x.category}, ${x.text}`);rk.push(new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map))})}
@@ -278,4 +279,5 @@ async function adm(){const h=await api('/api/admin/health').catch(()=>null),r=aw
 $('#ar').onclick=async e=>{const{id,action}=e.target.dataset;if(id&&action){await api('/api/admin/reports/'+id+'/'+action,{method:'POST'});adm();loadReps()}};
 acct();load();areas();setInterval(load,9e5);
 </script>
+</body>
 </html>
