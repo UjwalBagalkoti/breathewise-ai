@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BreatheWise AI Â· Air quality intelligence</title><meta name="description" content="Monitor, understand, predict and protect: live air quality, forecasts, route exposure and an AI advisor.">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4" defer></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4"></script>
 <style>
 :root{--bg:#0b1220;--card:#121a2b;--tx:#e6edf7;--mut:#94a3b8;--bd:#233050;--c:#64748b}
 @media(prefers-color-scheme:light){:root{--bg:#eef2f7;--card:#fff;--tx:#0f172a;--mut:#475569;--bd:#dbe3ee}}
@@ -159,9 +159,10 @@ main{max-width:1240px;padding:24px 20px 56px;gap:18px}
 <script>
 'use strict';
 const $=selector=>document.querySelector(selector);
+const dlg=$('#dlg');
 const COL=['#22c55e','#eab308','#f97316','#ef4444','#a855f7','#7f1d1d'];
 const L=value=>value<=50?0:value<=100?1:value<=200?2:value<=300?3:value<=400?4:5;
-let pos={lat:12.9716,lon:77.5946,name:'Bengaluru'},dest=null,saved=[],tok=sessionStorage.getItem('tok'),map=null,mk=[],rl=[],rk=[],hc=null,fc=null;
+let pos={lat:12.9716,lon:77.5946,name:'Bengaluru'},dest=null,saved=[],tok=sessionStorage.getItem('tok'),map=null,mk=[],rl=[],fc=null;
 let J=tok?{Authorization:'Bearer '+tok}:{};
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function store(key,value){if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}
@@ -223,12 +224,10 @@ $('#loc').onclick=()=>{if(!navigator.geolocation){announce('Location is unavaila
 $('#refresh').onclick=()=>{load();stations();loadWx();loadHist();loadNews();loadReps()};
 $('#closeDialog').onclick=()=>$('#dlg').close();
 if(!tok)$('#wipe').hidden=true;
-initMap();
-loadWx();loadHist();loadNews();loadReps();stations();
 async function areas(){const d=(await api('/api/areas')).sort((a,b)=>(a.aqi??999)-(b.aqi??999));
  $('#areas').innerHTML=d.map(x=>`<li>${x.name}: <b>${x.aqi??'n/a'}</b> ${x.category??''}</li>`).join('');
  d.forEach(x=>{const e=document.createElement('div');e.className='m sq';e.textContent=x.aqi??'?';e.style.background=COL[x.level]??'#ccc';e.setAttribute('role','img');e.setAttribute('aria-label',`${x.name}: AQI ${x.aqi??'unavailable'}, ${x.category??'no data'}`);new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map)})}
-suggest($('#dest'),$('#dl'),p=>{dest=p;$('#dest').value=p.name});
+
 $('#rf').onsubmit=async e=>{e.preventDefault();if(!dest)return;$('#rout').textContent='Comparing routesâ€¦';
  try{const r=await api(`/api/route?a_lat=${pos.lat}&a_lon=${pos.lon}&b_lat=${dest.lat}&b_lon=${dest.lon}&mode=${$('#mode').value}`);
   rl.forEach(i=>{map.removeLayer(i);map.removeSource(i)});rl=[];const bd=new maplibregl.LngLatBounds(),ex=r.routes.map(x=>x.exposure_aqi).filter(x=>x!=null),separable=ex.length>1&&Math.max(...ex)-Math.min(...ex)>=10,best=r.routes.reduce((bi,x,i)=>x.exposure_aqi!=null&&(bi<0||x.exposure_aqi<r.routes[bi].exposure_aqi)?i:bi,-1);
@@ -277,7 +276,10 @@ async function adm(){const h=await api('/api/admin/health').catch(()=>null),r=aw
  $('#ah').innerHTML=h?[`Users ${h.users} · places ${h.saved_places} · alerts sent ${h.alerts_sent} · reports ${h.reports}`,`Open-Meteo ${h.providers.open_meteo?'OK':'DOWN'} (${h.providers.open_meteo_ms} ms) · OpenAQ key ${h.providers.openaq_configured?'set':'missing'} · Gemini key ${h.providers.gemini_configured?'set':'missing'}`,`AI requests (this instance) ${h.ai_requests_this_instance}`].map(t=>`<li>${t}</li>`).join(''):'';
  $('#ar').innerHTML=r.map(x=>`<li>#${x.id} ${esc(x.category)} · ${esc(x.status)} · ${esc(x.text)} ${x.status==='pending'?`<button data-r="${x.id}" data-action="approve">Approve</button> `:''}${x.status!=='rejected'?`<button data-r="${x.id}" data-action="reject">Reject</button>`:''}</li>`).join('')}
 $('#ar').onclick=async e=>{const{id,action}=e.target.dataset;if(id&&action){await api('/api/admin/reports/'+id+'/'+action,{method:'POST'});adm();loadReps()}};
-acct();load();areas();setInterval(load,9e5);
+window.addEventListener('DOMContentLoaded',()=>{
+  initMap();loadWx();loadHist();loadNews();loadReps();stations();
+  acct();load();areas();setInterval(load,9e5);
+});
 </script>
 </body>
 </html>
