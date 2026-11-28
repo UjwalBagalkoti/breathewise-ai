@@ -31,7 +31,7 @@ h2{margin:0 0 10px;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase
 ul{list-style:none;margin:0;padding:0}#pol li{position:relative;display:flex;justify-content:space-between;padding:9px 0 11px}
 #pol i{position:absolute;left:0;bottom:2px;height:4px;border-radius:2px}
 .cw{height:230px}#map{height:320px;border-radius:12px}
-.m{border:2px solid #fff;border-radius:50%;min-width:34px;height:34px;display:grid;place-items:center;font-weight:700;color:#000;cursor:pointer}
+.m{border:2px solid #fff;border-radius:50%;min-width:34px;height:34px;display:grid;place-items:center;font-weight:700;color:#000;cursor:default}
 .sq{border-radius:8px;min-width:28px;height:28px;opacity:.85}dialog{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:16px}.unread{font-weight:700}#notes li{padding:4px 0}
 #areas li,#rout li{padding:4px 0;border-bottom:1px solid var(--bd)}
 #log{height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
@@ -241,7 +241,7 @@ async function ask(m){add('u',m);const w=add('a','Thinkingâ€¦');try{w.textCo
 $('#f').onsubmit=e=>{e.preventDefault();ask($('#q').value);$('#q').value=''};
 document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>ask(b.dataset.q));
 const ac=()=>{const v=$('#thr')?.value||150;$('#ac').innerHTML=tok?`<label>Alert me at <b>${esc(pos.name)}</b> when AQI reaches <input id="thr" type="number" min="50" max="500" value="${v}" style="width:90px"></label> <button id="setal" class="pri">Set alert</button>`:'Log in to save places and get alerts, even when this tab is closed.'};
-async function acct(){$('#acct').textContent=tok?'Log out':'Log in';
+async function acct(){$('#acct').textContent=tok?'Log out':'Log in';$('#wipe').hidden=!tok;
  if(!tok){saved=[];chips();$('#notes').innerHTML='';$('#adm').hidden=true;return ac()}
  try{saved=await api('/api/places');chips();ac();me();const n=await api('/api/notes');
   $('#notes').innerHTML=n.map(x=>`<li class="${x.read?'':'unread'}">${esc(x.text)} <small>${new Date(x.ts*1000).toLocaleString()}</small></li>`).join('')||'<li><small>No alerts yet.</small></li>';
