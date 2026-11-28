@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BreatheWise AI · Air quality intelligence</title><meta name="description" content="Monitor, understand, predict and protect: live air quality, forecasts, route exposure and an AI advisor.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BreatheWise AI Â· Air quality intelligence</title><meta name="description" content="Monitor, understand, predict and protect: live air quality, forecasts, route exposure and an AI advisor.">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4" defer></script>
 <style>
 :root{--bg:#0b1220;--card:#121a2b;--tx:#e6edf7;--mut:#94a3b8;--bd:#233050;--c:#64748b}
 @media(prefers-color-scheme:light){:root{--bg:#eef2f7;--card:#fff;--tx:#0f172a;--mut:#475569;--bd:#dbe3ee}}
@@ -56,16 +56,179 @@ main{max-width:1240px;padding:24px 20px 56px;gap:18px}
 .ring b{width:132px;height:132px;font-size:3rem}
 #place{font-size:1.65rem;letter-spacing:-.035em}
 #cat{font-size:1.45rem;letter-spacing:-.025em}
-.pill{background:color-mix(in srgb,var(--c) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c) 24%,var(--bd));padding:5px 11px;font-size:.84rem}
-b}��h��춻�q�^ta:s.map((x,i)=>x.forecast||s[i+1]?.forecast?x.aqi:null),borderColor:COL[g?.level??0],borderDash:[6,4],pointRadius:0}]},options:{maintainAspectRatio:false,scales:{x:{ticks:{maxTicksLimit:8}}}}});
-
- }catch{$('#cat').textContent='Data unavailable — try again shortly'}
+.pill{background:color-mix(in srgb,var(--c) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c) 24%,var(--bd));padding:5px 11px;font-size:.84rem}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header>
+  <a class="logo" href="/" aria-label="BreatheWise AI home">Breathe<span>Wise</span> AI</a>
+  <div class="srch">
+    <label for="placeSearch">Search for a city or place</label>
+    <input id="placeSearch" type="search" autocomplete="off" placeholder="City, neighbourhood…" aria-controls="dl" aria-autocomplete="list">
+    <div id="dl" class="dd" role="listbox" aria-label="Place suggestions"></div>
+  </div>
+  <button id="loc" type="button">Use my location</button>
+  <button id="acct" type="button">Log in</button>
+</header>
+<div id="chips" class="chips" role="group" aria-label="Saved places"></div>
+<main id="main" tabindex="-1">
+  <p id="banner" role="status" aria-live="polite" hidden></p>
+  <section class="card hero" aria-labelledby="overview-title">
+    <div id="ring" class="ring" role="img" aria-label="Air quality index loading"><b id="aqi">—</b></div>
+    <div>
+      <h1 id="overview-title">Air quality near <span id="place">Bengaluru</span></h1>
+      <p id="cat" aria-live="polite">Loading current AQI…</p>
+      <p id="advice"></p>
+      <p><span id="updated" class="mut"></span> <span id="wx" class="mut"></span></p>
+      <p id="stale" hidden></p>
+      <button id="refresh" type="button">Refresh readings</button>
+    </div>
+  </section>
+  <section class="card" aria-labelledby="pollutant-title">
+    <h2 id="pollutant-title">Current pollutant estimates</h2>
+    <ul id="pol"></ul>
+    <p id="source" class="mut"></p>
+  </section>
+  <section class="card" aria-labelledby="forecast-title">
+    <h2 id="forecast-title">48-hour AQI forecast</h2>
+    <div class="cw"><canvas id="chart" role="img" aria-label="Air quality forecast chart"></canvas></div>
+    <p id="forecastSummary" class="mut" aria-live="polite"></p>
+    <ol id="forecast"></ol>
+  </section>
+  <section class="card s7" aria-labelledby="map-title">
+    <h2 id="map-title">Bengaluru air quality map</h2>
+    <p id="mapHelp" class="mut">Modelled neighbourhood estimates and measured station readings are listed below the map.</p>
+    <div id="map" role="application" aria-label="Interactive map of air quality locations" aria-describedby="mapHelp"></div>
+    <h3>Neighbourhood estimates</h3><ul id="areas" aria-live="polite"></ul>
+    <h3>Measured station readings</h3><p id="st" role="status" aria-live="polite">Loading station data…</p>
+  </section>
+  <section class="card s5" aria-labelledby="route-title">
+    <h2 id="route-title">Compare route exposure</h2>
+    <form id="rf">
+      <label for="dest">Destination</label>
+      <input id="dest" type="search" autocomplete="off" aria-controls="routeSuggestions" placeholder="Search for a destination">
+      <div id="routeSuggestions" class="dd" role="listbox" aria-label="Destination suggestions"></div>
+      <label for="mode">Travel mode</label>
+      <select id="mode"><option value="car">Driving</option><option value="foot">Walking</option><option value="bike">Cycling</option></select>
+      <button class="pri" type="submit">Compare routes</button>
+    </form>
+    <ul id="rout" aria-live="polite"></ul><p id="rnote" class="mut"></p>
+  </section>
+  <section class="card" aria-labelledby="history-title">
+    <h2 id="history-title">30-day history</h2>
+    <div class="cw"><canvas id="hchart" role="img" aria-label="Daily average air quality history chart"></canvas></div>
+    <p id="hs" aria-live="polite"></p>
+  </section>
+  <section class="card" aria-labelledby="news-title">
+    <h2 id="news-title">Air quality news</h2><ul id="newsl" aria-live="polite"></ul>
+  </section>
+  <section class="card" aria-labelledby="reports-title">
+    <h2 id="reports-title">Community observations</h2>
+    <form id="rp">
+      <label for="rcat">Observation type</label>
+      <select id="rcat"><option value="smoke">Smoke</option><option value="dust">Dust</option><option value="odor">Odour</option><option value="other">Other</option></select>
+      <label for="rt">What did you observe?</label><textarea id="rt" maxlength="300" required></textarea>
+      <button type="submit">Submit observation</button>
+    </form>
+    <p id="rm" role="status" aria-live="polite"></p><ul id="rl"></ul>
+  </section>
+  <section class="card" aria-labelledby="advisor-title">
+    <h2 id="advisor-title">Ask the air quality advisor</h2>
+    <div id="log" role="log" aria-live="polite" aria-relevant="additions text"></div>
+    <div class="row"><button type="button" data-q="What does the current AQI mean for outdoor activity?">Explain today’s AQI</button><button type="button" data-q="When is the clearest forecast hour?">When is the clearest hour?</button></div>
+    <form id="f" class="row"><label class="sr-only" for="q">Ask a question</label><input id="q" maxlength="500" required placeholder="Ask about air quality"><button class="pri" type="submit">Ask</button></form>
+  </section>
+  <section class="card" aria-labelledby="account-title">
+    <h2 id="account-title">Saved places and alerts</h2>
+    <div id="ac"></div><ul id="notes" aria-live="polite"></ul><button id="wipe" type="button">Delete account</button>
+  </section>
+  <section id="adm" class="card" aria-labelledby="admin-title" hidden>
+    <h2 id="admin-title">Admin dashboard</h2><ul id="ah"></ul><ul id="ar"></ul>
+  </section>
+</main>
+<dialog id="dlg" aria-labelledby="login-title">
+  <form id="af">
+    <h2 id="login-title">Log in or create an account</h2>
+    <label for="em">Email</label><input id="em" type="email" autocomplete="email" required maxlength="120">
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required minlength="8" maxlength="100">
+    <p id="err" role="alert"></p>
+    <button type="button" id="closeDialog">Cancel</button>
+    <button type="submit" value="login">Log in</button><button type="submit" value="signup">Create account</button>
+  </form>
+</dialog>
+<script>
+'use strict';
+const $=selector=>document.querySelector(selector);
+const COL=['#22c55e','#eab308','#f97316','#ef4444','#a855f7','#7f1d1d'];
+const L=value=>value<=50?0:value<=100?1:value<=200?2:value<=300?3:value<=400?4:5;
+let pos={lat:12.9716,lon:77.5946,name:'Bengaluru'},dest=null,saved=[],tok=sessionStorage.getItem('tok'),map=null,mk=[],rl=[],rk=[],hc=null,fc=null;
+let J=tok?{Authorization:'Bearer '+tok}:{};
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function store(key,value){if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}
+async function api(path,options={}){
+  const headers={...(options.headers||{})};
+  if(tok&&!headers.Authorization)headers.Authorization='Bearer '+tok;
+  const response=await fetch(path,{...options,headers});
+  if(!response.ok)throw response.status;
+  return response.status===204?null:response.json();
 }
+function announce(message){$('#banner').textContent=message;$('#banner').hidden=!message}
+function chips(){
+  const root=$('#chips');root.replaceChildren();
+  saved.forEach(place=>{const b=document.createElement('button');b.type='button';b.className='pill';b.textContent=place.name;b.setAttribute('aria-label','Show saved place '+place.name);b.onclick=()=>setPlace(place);root.append(b)});
+}
+function setPlace(place){pos={lat:place.lat,lon:place.lon,name:place.name};$('#place').textContent=place.name;load();stations();loadWx();loadHist();loadNews();loadReps()}
+function suggest(input,list,onSelect){
+  let timer;
+  input.addEventListener('input',()=>{clearTimeout(timer);const query=input.value.trim();list.replaceChildren();if(query.length<2)return;
+    timer=setTimeout(async()=>{try{const results=await api('/api/geocode?q='+encodeURIComponent(query));list.replaceChildren();
+      results.forEach((item,index)=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.id=list.id+'-'+index;b.textContent=item.name;b.onclick=()=>{list.replaceChildren();onSelect(item)};list.append(b)});
+    }catch{announce('Place search is temporarily unavailable.')}},200)
+  });
+  input.addEventListener('keydown',event=>{if(event.key==='Escape')list.replaceChildren()});
+}
+function initMap(){
+  if(!window.maplibregl){$('#map').textContent='Map library unavailable. Use the location lists below.';return}
+  map=new maplibregl.Map({container:'map',style:'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',center:[pos.lon,pos.lat],zoom:10,attributionControl:true});
+  map.addControl(new maplibregl.NavigationControl(),'top-right');
+  map.on('error',()=>{announce('The map could not load. Location data remains available in the lists.')});
+}
+async function load(){
+  $('#place').textContent=pos.name;$('#cat').textContent='Loading current AQI…';
+  try{
+    const data=await api('/api/air?lat='+pos.lat+'&lon='+pos.lon),g=data.aqi||{};
+    $('#aqi').textContent=g.aqi??'—';$('#cat').textContent=g.category||'AQI unavailable';
+    $('#advice').textContent=data.advice||'Not enough pollutant data for guidance.';
+    $('#ring').style.setProperty('--p',Math.min(100,(g.aqi||0)/5));
+    $('#ring').style.setProperty('--c',COL[g.level??0]);$('#ring').setAttribute('aria-label','Air quality index '+(g.aqi??'unavailable')+', '+(g.category||'category unavailable'));
+    $('#updated').textContent=data.observed_at?'Estimate timestamp: '+data.observed_at+' ('+data.age_min+' minutes old)':'';
+    $('#source').textContent=(data.standard||'')+' · '+(data.source||'');
+    $('#stale').hidden=!(data.age_min>180);$('#stale').textContent='This estimate may be stale. Check the timestamp before using it.';
+    $('#pol').replaceChildren();
+    Object.entries(data.pollutants||{}).forEach(([name,value])=>{const li=document.createElement('li');li.textContent=name.replaceAll('_',' ')+': '+(value??'n/a')+' '+(data.units?.[name]||'');$('#pol').append(li)});
+    const series=data.series||[];
+    $('#forecastSummary').textContent='Forecast values are model estimates. Current and forecast lines are shown separately.';
+    $('#forecast').replaceChildren();
+    series.filter(x=>x.forecast).slice(0,8).forEach(item=>{const li=document.createElement('li');li.textContent=item.t+': AQI '+(item.aqi??'unavailable');$('#forecast').append(li)});
+    if(window.Chart){
+      fc?.destroy();fc=new Chart($('#chart'),{type:'line',data:{labels:series.map(x=>x.t.slice(11,16)),datasets:[{label:'Estimated AQI',data:series.map(x=>x.aqi),borderColor:COL[g.level??0],spanGaps:true},{label:'Forecast AQI',data:series.map(x=>x.forecast?x.aqi:null),borderColor:COL[g.level??0],borderDash:[6,4],pointRadius:0,spanGaps:true}]},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:'AQI'}},x:{ticks:{maxTicksLimit:8}}}}});
+    }
+    if(data.best_time)$('#forecastSummary').textContent+=' Clearest forecast hour: '+data.best_time.t+' (AQI '+data.best_time.aqi+').';
+  }catch{$('#cat').textContent='Data unavailable — try again shortly';announce('Air quality data could not be loaded.')}
+}
+suggest($('#placeSearch'),$('#dl'),place=>{setPlace(place);$('#placeSearch').value=place.name});
+suggest($('#dest'),$('#routeSuggestions'),place=>{dest=place;$('#dest').value=place.name});
+$('#loc').onclick=()=>{if(!navigator.geolocation){announce('Location is unavailable in this browser.');return}
+  navigator.geolocation.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude,name:'Your location'};setPlace(pos);map?.flyTo({center:[pos.lon,pos.lat],zoom:11})},()=>announce('Location permission was not granted or location is unavailable.'),{timeout:10000,maximumAge:300000})};
+$('#refresh').onclick=()=>{load();stations();loadWx();loadHist();loadNews();loadReps()};
+$('#closeDialog').onclick=()=>$('#dlg').close();
+if(!tok)$('#wipe').hidden=true;
+initMap();
 async function areas(){const d=(await api('/api/areas')).sort((a,b)=>(a.aqi??999)-(b.aqi??999));
  $('#areas').innerHTML=d.map(x=>`<li>${x.name}: <b>${x.aqi??'n/a'}</b> ${x.category??''}</li>`).join('');
- d.forEach(x=>{const e=document.createElement('div');e.className='m sq';e.textContent=x.aqi??'?';e.style.background=COL[x.level]??'#ccc';e.title=`${x.name}: ${x.category??'no data'}`;new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map)})}
+ d.forEach(x=>{const e=document.createElement('div');e.className='m sq';e.textContent=x.aqi??'?';e.style.background=COL[x.level]??'#ccc';e.setAttribute('role','img');e.setAttribute('aria-label',`${x.name}: AQI ${x.aqi??'unavailable'}, ${x.category??'no data'}`);new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map)})}
 suggest($('#dest'),$('#dl'),p=>{dest=p;$('#dest').value=p.name});
-$('#rf').onsubmit=async e=>{e.preventDefault();if(!dest)return;$('#rout').textContent='Comparing routes…';
+$('#rf').onsubmit=async e=>{e.preventDefault();if(!dest)return;$('#rout').textContent='Comparing routesâ€¦';
  try{const r=await api(`/api/route?a_lat=${pos.lat}&a_lon=${pos.lon}&b_lat=${dest.lat}&b_lon=${dest.lon}&mode=${$('#mode').value}`);
   rl.forEach(i=>{map.removeLayer(i);map.removeSource(i)});rl=[];const bd=new maplibregl.LngLatBounds(),ex=r.routes.map(x=>x.exposure_aqi).filter(x=>x!=null),separable=ex.length>1&&Math.max(...ex)-Math.min(...ex)>=10,best=r.routes.reduce((bi,x,i)=>x.exposure_aqi!=null&&(bi<0||x.exposure_aqi<r.routes[bi].exposure_aqi)?i:bi,-1);
   r.routes.forEach((x,i)=>{const id='r'+i;map.addSource(id,{type:'geojson',data:{type:'Feature',geometry:x.geometry}});map.addLayer({id,type:'line',source:id,paint:{'line-color':separable&&i===best?'#22c55e':'#64748b','line-width':5,'line-opacity':.9}});rl.push(id);x.geometry.coordinates.forEach(c=>bd.extend(c))});
@@ -73,7 +236,7 @@ $('#rf').onsubmit=async e=>{e.preventDefault();if(!dest)return;$('#rout').textCo
   $('#rout').innerHTML=r.routes.map((x,i)=>`<li>Route ${i+1}: ${x.km} km · ${x.min} min · exposure AQI <b>${x.exposure_aqi??'n/a'}</b></li>`).join('')+`<li>${r.verdict}</li>`;$('#rnote').textContent=r.note}
  catch{$('#rout').textContent='Could not compare routes right now.'}};
 const log=$('#log'),add=(c,t)=>{const p=document.createElement('p');p.className=c;p.textContent=t;log.append(p);log.scrollTop=log.scrollHeight;return p};
-async function ask(m){add('u',m);const w=add('a','Thinking…');try{w.textContent=(await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:m,lat:pos.lat,lon:pos.lon})})).reply}catch(e){w.textContent=e===429?'Too many questions — please wait a minute.':e===503?'The advisor is not configured yet. Please contact the site owner.':e===502?'The advisor service is temporarily unavailable. Please try again shortly.':'Could not reach the advisor. Check your connection and try again.'}}
+async function ask(m){add('u',m);const w=add('a','Thinkingâ€¦');try{w.textContent=(await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:m,lat:pos.lat,lon:pos.lon})})).reply}catch(e){w.textContent=e===429?'Too many questions — please wait a minute.':e===503?'The advisor is not configured yet. Please contact the site owner.':e===502?'The advisor service is temporarily unavailable. Please try again shortly.':'Could not reach the advisor. Check your connection and try again.'}}
 $('#f').onsubmit=e=>{e.preventDefault();ask($('#q').value);$('#q').value=''};
 document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>ask(b.dataset.q));
 const ac=()=>{const v=$('#thr')?.value||150;$('#ac').innerHTML=tok?`<label>Alert me at <b>${esc(pos.name)}</b> when AQI reaches <input id="thr" type="number" min="50" max="500" value="${v}" style="width:90px"></label> <button id="setal" class="pri">Set alert</button>`:'Log in to save places and get alerts, even when this tab is closed.'};
@@ -82,10 +245,10 @@ async function acct(){$('#acct').textContent=tok?'Log out':'Log in';
  try{saved=await api('/api/places');chips();ac();me();const n=await api('/api/notes');
   $('#notes').innerHTML=n.map(x=>`<li class="${x.read?'':'unread'}">${esc(x.text)} <small>${new Date(x.ts*1000).toLocaleString()}</small></li>`).join('')||'<li><small>No alerts yet.</small></li>';
   if(n.some(x=>!x.read))api('/api/notes/read',{method:'POST'})}catch(e){if(e===401)out()}}
-function out(){tok=null;store('tok',null);acct()}
+function out(){tok=null;J={};store('tok',null);acct()}
 $('#acct').onclick=()=>tok?out():dlg.showModal();
 $('#af').onsubmit=async e=>{e.preventDefault();
- try{const r=await api('/api/'+e.submitter.value,{method:'POST',headers:J,body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});tok=r.token;store('tok',tok);$('#err').textContent='';dlg.close();acct()}
+ try{const r=await api('/api/'+e.submitter.value,{method:'POST',headers:J,body:JSON.stringify({email:$('#em').value,password:$('#pw').value})});tok=r.token;store('tok',tok);J={Authorization:'Bearer '+tok};$('#err').textContent='';dlg.close();acct()}
  catch(x){$('#err').textContent=x===409?'Email already registered':x===429?'Too many attempts, wait a minute':'Check your email and password (8+ characters)'}};
 $('#ac').onclick=async e=>{if(e.target.id!=='setal')return;const at=+$('#thr').value,p=saved.find(x=>x.name===pos.name);
  await api(p?'/api/places/'+p.id:'/api/places',{method:p?'PUT':'POST',headers:J,body:JSON.stringify(p?{alert_at:at}:{name:pos.name,lat:pos.lat,lon:pos.lon,alert_at:at})}).catch(()=>{});acct()};
@@ -93,7 +256,7 @@ $('#wipe').onclick=async()=>{if(tok&&confirm('Delete your account and all saved 
 async function stations(){mk.forEach(m=>m.remove());mk=[];
  const s=await api(`/api/stations?lat=${pos.lat}&lon=${pos.lon}`).catch(()=>[]),n=s[0];
  $('#st').textContent=n?`Nearest station: ${n.name} · ${n.km} km · AQI ${n.aqi??'n/a'} · ${n.age_min} min old${n.stale?' (stale)':''}`:'No measured station data available here.';
- s.forEach(x=>{const e=document.createElement('div');e.className='m';e.textContent=x.stale?'old':x.aqi??'?';e.style.background=x.stale||x.level==null?'#94a3b8':COL[x.level];e.title=`${x.name}: ${x.category??'no AQI'} (measured)`;mk.push(new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map))})}
+ s.forEach(x=>{const e=document.createElement('div');e.className='m';e.textContent=x.stale?'old':x.aqi??'?';e.style.background=x.stale||x.level==null?'#94a3b8':COL[x.level];e.setAttribute('role','img');e.setAttribute('aria-label',`${x.name}: ${x.category??'no AQI'} measured reading`);mk.push(new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map))})}
 async function loadWx(){const w=await api(`/api/weather?lat=${pos.lat}&lon=${pos.lon}`).catch(()=>null);$('#wx').textContent=w?`🌡 ${w.temperature_2m}°C · 💧 ${w.relative_humidity_2m}% · 💨 ${w.wind_speed_10m} km/h`:''}
 let hc,rk=[];
 async function loadHist(){const h=await api(`/api/history?lat=${pos.lat}&lon=${pos.lon}&days=30`).catch(()=>null);hc?.destroy();
@@ -104,7 +267,7 @@ async function loadNews(){const n=await api('/api/news?city='+encodeURIComponent
  $('#newsl').innerHTML=n.map(x=>`<li><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a><br><small>${esc(x.source||'')} · ${esc((x.date||'').slice(0,16))}</small></li>`).join('')||'<li><small>No recent articles found.</small></li>'}
 async function loadReps(){rk.forEach(m=>m.remove());rk=[];const r=await api(`/api/reports?lat=${pos.lat}&lon=${pos.lon}`).catch(()=>[]);
  $('#rl').innerHTML=r.map(x=>`<li>${esc(x.category.replace('_',' '))}: ${esc(x.text)} <small>${new Date(x.ts*1000).toLocaleString()}</small></li>`).join('')||'<li><small>No citizen reports nearby in the last 48 hours.</small></li>';
- r.forEach(x=>{const e=document.createElement('div');e.textContent='📢';e.title=`Citizen observation: ${x.category}, ${x.text}`;rk.push(new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map))})}
+ r.forEach(x=>{const e=document.createElement('div');e.textContent='📢';e.setAttribute('role','img');e.setAttribute('aria-label',`Citizen observation: ${x.category}, ${x.text}`);rk.push(new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map))})}
 $('#rp').onsubmit=async e=>{e.preventDefault();if(!tok)return dlg.showModal();
  try{await api('/api/reports',{method:'POST',headers:J,body:JSON.stringify({category:$('#rcat').value,text:$('#rt').value,lat:pos.lat,lon:pos.lon})});$('#rt').value='';$('#rm').textContent='Submitted for review. It will appear on the map after moderation.';loadReps()}
  catch(x){$('#rm').textContent=x===409?'A similar report already exists nearby.':x===400?'Links and markup are not allowed.':x===429?'Too many reports, try later.':'Could not submit.'}};
