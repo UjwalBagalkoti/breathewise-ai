@@ -56,7 +56,9 @@ main{max-width:1240px;padding:24px 20px 56px;gap:18px}
 .ring b{width:132px;height:132px;font-size:3rem}
 #place{font-size:1.65rem;letter-spacing:-.035em}
 #cat{font-size:1.45rem;letter-spacing:-.025em}
-.pill{background:color-mix(in srgb,var(--c) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c) 24%,var(--bd));padding:5px 11px;font-size:.84rem}</style>
+.pill{background:color-mix(in srgb,var(--c) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c) 24%,var(--bd));padding:5px 11px;font-size:.84rem}.dd [role="option"]{padding:10px 12px;background:var(--card);border:1px solid var(--bd);cursor:pointer}
+.dd [role="option"][aria-selected="true"]{outline:2px solid var(--c);outline-offset:-2px}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -64,7 +66,7 @@ main{max-width:1240px;padding:24px 20px 56px;gap:18px}
   <a class="logo" href="/" aria-label="BreatheWise AI home">Breathe<span>Wise</span> AI</a>
   <div class="srch">
     <label for="placeSearch">Search for a city or place</label>
-    <input id="placeSearch" type="search" autocomplete="off" placeholder="City, neighbourhood…" aria-controls="dl" aria-autocomplete="list">
+    <input id="placeSearch" type="search" autocomplete="off" placeholder="City, neighbourhood…" aria-controls="dl" aria-autocomplete="list" role="combobox" aria-expanded="false">
     <div id="dl" class="dd" role="listbox" aria-label="Place suggestions"></div>
   </div>
   <button id="loc" type="button">Use my location</button>
@@ -106,7 +108,7 @@ main{max-width:1240px;padding:24px 20px 56px;gap:18px}
     <h2 id="route-title">Compare route exposure</h2>
     <form id="rf">
       <label for="dest">Destination</label>
-      <input id="dest" type="search" autocomplete="off" aria-controls="routeSuggestions" placeholder="Search for a destination">
+      <input id="dest" type="search" autocomplete="off" aria-controls="routeSuggestions" aria-autocomplete="list" role="combobox" aria-expanded="false" placeholder="Search for a destination">
       <div id="routeSuggestions" class="dd" role="listbox" aria-label="Destination suggestions"></div>
       <label for="mode">Travel mode</label>
       <select id="mode"><option value="car">Driving</option><option value="foot">Walking</option><option value="bike">Cycling</option></select>
@@ -180,13 +182,43 @@ function chips(){
 }
 function setPlace(place){pos={lat:place.lat,lon:place.lon,name:place.name};$('#place').textContent=place.name;load();stations();loadWx();loadHist();loadNews();loadReps()}
 function suggest(input,list,onSelect){
-  let timer;
-  input.addEventListener('input',()=>{clearTimeout(timer);const query=input.value.trim();list.replaceChildren();if(query.length<2)return;
-    timer=setTimeout(async()=>{try{const results=await api('/api/geocode?q='+encodeURIComponent(query));list.replaceChildren();
-      results.forEach((item,index)=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.id=list.id+'-'+index;b.textContent=item.name;b.onclick=()=>{list.replaceChildren();onSelect(item)};list.append(b)});
-    }catch{announce('Place search is temporarily unavailable.')}},200)
+  let timer=null,active=-1;
+  input.setAttribute('role','combobox');
+  input.setAttribute('aria-expanded','false');
+  const options=()=>Array.from(list.querySelectorAll('[role="option"]'));
+  const close=()=>{list.replaceChildren();active=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant')};
+  const choose=item=>{onSelect(item);close()};
+  const setActive=index=>{
+    const items=options();if(!items.length)return;
+    active=(index+items.length)%items.length;
+    items.forEach((item,i)=>item.setAttribute('aria-selected',String(i===active)));
+    input.setAttribute('aria-activedescendant',items[active].id);
+  };
+  input.addEventListener('input',()=>{
+    clearTimeout(timer);const query=input.value.trim();close();if(query.length<2)return;
+    timer=setTimeout(async()=>{
+      try{
+        const results=await api('/api/geocode?q='+encodeURIComponent(query));
+        list.replaceChildren();
+        results.forEach((item,index)=>{
+          const option=document.createElement('div');
+          option.id=list.id+'-'+index;option.setAttribute('role','option');option.setAttribute('aria-selected','false');
+          option.textContent=item.name;option.addEventListener('mousedown',event=>event.preventDefault());
+          option.addEventListener('click',()=>choose(item));list.append(option);
+        });
+        input.setAttribute('aria-expanded',String(list.childElementCount>0));
+      }catch{announce('Place search is temporarily unavailable.')}
+    },200);
   });
-  input.addEventListener('keydown',event=>{if(event.key==='Escape')list.replaceChildren()});
+  input.addEventListener('keydown',event=>{
+    const items=options();
+    if(event.key==='Escape'){close();return}
+    if(!items.length)return;
+    if(event.key==='ArrowDown'){event.preventDefault();setActive(active+1)}
+    else if(event.key==='ArrowUp'){event.preventDefault();setActive(active<0?items.length-1:active-1)}
+    else if(event.key==='Enter'&&active>=0){event.preventDefault();choose({name:items[active].textContent, ...JSON.parse(items[active].dataset.place||'{}')})}
+  });
+  input.addEventListener('blur',()=>window.setTimeout(close,100));
 }
 function initMap(){
   if(!window.maplibregl){$('#map').textContent='Map library unavailable. Use the location lists below.';return}
