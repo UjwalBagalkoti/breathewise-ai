@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BreatheWise AI Â· Air quality intelligence</title><meta name="description" content="Monitor, understand, predict and protect: live air quality, forecasts, route exposure and an AI advisor.">
+<title>BreatheWise AI · Air quality intelligence</title><meta name="description" content="Monitor, understand, predict and protect: live air quality, forecasts, route exposure and an AI advisor.">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4"></script>
@@ -82,7 +82,7 @@ main{max-width:1240px;padding:24px 20px 56px;gap:18px}
       <p id="cat" aria-live="polite">Loading current AQI…</p>
       <p id="advice"></p>
       <p><span id="updated" class="mut"></span> <span id="wx" class="mut"></span></p>
-      <p id="stale" hidden></p>
+      <p id="stale" role="status" aria-live="polite" hidden></p>
       <button id="refresh" type="button">Refresh readings</button>
     </div>
   </section>
@@ -99,8 +99,8 @@ main{max-width:1240px;padding:24px 20px 56px;gap:18px}
   </section>
   <section class="card s7" aria-labelledby="map-title">
     <h2 id="map-title">Bengaluru air quality map</h2>
-    <p id="mapHelp" class="mut">Modelled neighbourhood estimates and measured station readings are listed below the map.</p>
-    <div id="map" role="application" aria-label="Interactive map of air quality locations" aria-describedby="mapHelp"></div>
+    <p id="mapHelp" class="mut">Neighbourhood estimates are for Bengaluru only. Measured station readings follow the selected place; location data is also listed below the map.</p>
+    <div id="map" role="region" aria-label="Interactive map of air quality locations" aria-describedby="mapHelp"></div>
     <h3>Neighbourhood estimates</h3><ul id="areas" aria-live="polite"></ul>
     <h3>Measured station readings</h3><p id="st" role="status" aria-live="polite">Loading station data…</p>
   </section>
@@ -114,7 +114,7 @@ main{max-width:1240px;padding:24px 20px 56px;gap:18px}
       <select id="mode"><option value="car">Driving</option><option value="foot">Walking</option><option value="bike">Cycling</option></select>
       <button class="pri" type="submit">Compare routes</button>
     </form>
-    <ul id="rout" aria-live="polite"></ul><p id="rnote" class="mut"></p>
+    <ul id="rout" aria-live="polite"></ul><p id="rnote" class="mut" role="status" aria-live="polite"></p>
   </section>
   <section class="card" aria-labelledby="history-title">
     <h2 id="history-title">30-day history</h2>
@@ -163,6 +163,7 @@ main{max-width:1240px;padding:24px 20px 56px;gap:18px}
 const $=selector=>document.querySelector(selector);
 const dlg=$('#dlg');
 const COL=['#22c55e','#eab308','#f97316','#ef4444','#a855f7','#7f1d1d'];
+const POLLUTANT_NAMES={pm2_5:'PM2.5',pm10:'PM10',nitrogen_dioxide:'Nitrogen dioxide',sulphur_dioxide:'Sulphur dioxide',carbon_monoxide:'Carbon monoxide',ozone:'Ozone'};
 const L=value=>value<=50?0:value<=100?1:value<=200?2:value<=300?3:value<=400?4:5;
 let pos={lat:12.9716,lon:77.5946,name:'Bengaluru'},dest=null,saved=[],tok=sessionStorage.getItem('tok'),map=null,mk=[],rl=[],fc=null;
 let J=tok?{Authorization:'Bearer '+tok}:{};
@@ -180,7 +181,7 @@ function chips(){
   const root=$('#chips');root.replaceChildren();
   saved.forEach(place=>{const b=document.createElement('button');b.type='button';b.className='pill';b.textContent=place.name;b.setAttribute('aria-label','Show saved place '+place.name);b.onclick=()=>setPlace(place);root.append(b)});
 }
-function setPlace(place){pos={lat:place.lat,lon:place.lon,name:place.name};$('#place').textContent=place.name;load();stations();loadWx();loadHist();loadNews();loadReps()}
+function setPlace(place){pos={lat:place.lat,lon:place.lon,name:place.name};$('#place').textContent=place.name;if(map)map.flyTo({center:[pos.lon,pos.lat],zoom:11});load();stations();loadWx();loadHist();loadNews();loadReps()}
 function suggest(input,list,onSelect){
   let timer=null,active=-1;
   input.setAttribute('role','combobox');
@@ -238,7 +239,7 @@ async function load(){
     $('#source').textContent=(data.standard||'')+' · '+(data.source||'');
     $('#stale').hidden=!(data.age_min>180);$('#stale').textContent='This estimate may be stale. Check the timestamp before using it.';
     $('#pol').replaceChildren();
-    Object.entries(data.pollutants||{}).forEach(([name,value])=>{const li=document.createElement('li');li.textContent=name.replaceAll('_',' ')+': '+(value??'n/a')+' '+(data.units?.[name]||'');$('#pol').append(li)});
+    Object.entries(data.pollutants||{}).forEach(([name,value])=>{const li=document.createElement('li');li.textContent=(POLLUTANT_NAMES[name]||name.replaceAll('_',' '))+': '+(value??'n/a')+' '+(data.units?.[name]||'');$('#pol').append(li)});
     const series=data.series||[];
     $('#forecastSummary').textContent='Forecast values are model estimates. Current and forecast lines are shown separately.';
     $('#forecast').replaceChildren();
@@ -256,19 +257,57 @@ $('#loc').onclick=()=>{if(!navigator.geolocation){announce('Location is unavaila
 $('#refresh').onclick=()=>{load();stations();loadWx();loadHist();loadNews();loadReps()};
 $('#closeDialog').onclick=()=>$('#dlg').close();
 if(!tok)$('#wipe').hidden=true;
-async function areas(){const d=(await api('/api/areas')).sort((a,b)=>(a.aqi??999)-(b.aqi??999));
- $('#areas').innerHTML=d.map(x=>`<li>${x.name}: <b>${x.aqi??'n/a'}</b> ${x.category??''}</li>`).join('');
- d.forEach(x=>{const e=document.createElement('div');e.className='m sq';e.textContent=x.aqi??'?';e.style.background=COL[x.level]??'#ccc';e.setAttribute('role','img');e.setAttribute('aria-label',`${x.name}: AQI ${x.aqi??'unavailable'}, ${x.category??'no data'}`);new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map)})}
+async function areas(){
+  try{
+    const data=(await api('/api/areas')).sort((a,b)=>(a.aqi??999)-(b.aqi??999));
+    const list=$('#areas');list.replaceChildren();
+    data.forEach(area=>{
+      const item=document.createElement('li');
+      item.textContent=area.name+': AQI '+(area.aqi??'n/a')+' '+(area.category??'');
+      list.append(item);
+      if(!map||!window.maplibregl)return;
+      const marker=document.createElement('div');marker.className='m sq';
+      marker.textContent=area.aqi??'?';marker.style.background=COL[area.level]??'#ccc';
+      marker.setAttribute('role','img');
+      marker.setAttribute('aria-label',area.name+': AQI '+(area.aqi??'unavailable')+', '+(area.category??'no data'));
+      new maplibregl.Marker({element:marker}).setLngLat([area.lon,area.lat]).addTo(map);
+    });
+  }catch{ $('#areas').textContent='Neighbourhood data is temporarily unavailable.' }
+}
 
-$('#rf').onsubmit=async e=>{e.preventDefault();if(!dest)return;$('#rout').textContent='Comparing routesâ€¦';
- try{const r=await api(`/api/route?a_lat=${pos.lat}&a_lon=${pos.lon}&b_lat=${dest.lat}&b_lon=${dest.lon}&mode=${$('#mode').value}`);
-  rl.forEach(i=>{map.removeLayer(i);map.removeSource(i)});rl=[];const bd=new maplibregl.LngLatBounds(),ex=r.routes.map(x=>x.exposure_aqi).filter(x=>x!=null),separable=ex.length>1&&Math.max(...ex)-Math.min(...ex)>=10,best=r.routes.reduce((bi,x,i)=>x.exposure_aqi!=null&&(bi<0||x.exposure_aqi<r.routes[bi].exposure_aqi)?i:bi,-1);
-  r.routes.forEach((x,i)=>{const id='r'+i;map.addSource(id,{type:'geojson',data:{type:'Feature',geometry:x.geometry}});map.addLayer({id,type:'line',source:id,paint:{'line-color':separable&&i===best?'#22c55e':'#64748b','line-width':5,'line-opacity':.9}});rl.push(id);x.geometry.coordinates.forEach(c=>bd.extend(c))});
-  if(rl.length)map.fitBounds(bd,{padding:40});
-  $('#rout').innerHTML=r.routes.map((x,i)=>`<li>Route ${i+1}: ${x.km} km · ${x.min} min · exposure AQI <b>${x.exposure_aqi??'n/a'}</b></li>`).join('')+`<li>${r.verdict}</li>`;$('#rnote').textContent=r.note}
- catch{$('#rout').textContent='Could not compare routes right now.'}};
+$('#rf').onsubmit=async event=>{
+  event.preventDefault();
+  if(!dest){announce('Choose a destination from the suggestions.');return}
+  const list=$('#rout');list.textContent='Comparing routes…';
+  try{
+    const result=await api('/api/route?a_lat='+pos.lat+'&a_lon='+pos.lon+'&b_lat='+dest.lat+'&b_lon='+dest.lon+'&mode='+$('#mode').value);
+    if(map&&window.maplibregl){
+      rl.forEach(id=>{if(map.getLayer(id))map.removeLayer(id);if(map.getSource(id))map.removeSource(id)});
+      rl=[];
+      const bounds=new maplibregl.LngLatBounds();
+      const exposures=result.routes.map(route=>route.exposure_aqi).filter(value=>value!=null);
+      const separable=exposures.length>1&&Math.max(...exposures)-Math.min(...exposures)>=10;
+      const best=result.routes.reduce((bestIndex,route,index)=>route.exposure_aqi!=null&&(bestIndex<0||route.exposure_aqi<result.routes[bestIndex].exposure_aqi)?index:bestIndex,-1);
+      result.routes.forEach((route,index)=>{
+        const id='route-'+index;
+        map.addSource(id,{type:'geojson',data:{type:'Feature',geometry:route.geometry}});
+        map.addLayer({id,type:'line',source:id,paint:{'line-color':separable&&index===best?'#22c55e':'#64748b','line-width':5,'line-opacity':.9}});
+        rl.push(id);route.geometry.coordinates.forEach(coordinate=>bounds.extend(coordinate));
+      });
+      if(rl.length)map.fitBounds(bounds,{padding:40});
+    }
+    list.replaceChildren();
+    result.routes.forEach((route,index)=>{
+      const item=document.createElement('li');
+      item.textContent='Route '+(index+1)+': '+route.km+' km · '+route.min+' min · exposure AQI '+(route.exposure_aqi??'n/a');
+      list.append(item);
+    });
+    const verdict=document.createElement('li');verdict.textContent=result.verdict;list.append(verdict);
+    $('#rnote').textContent=result.note;
+  }catch{list.textContent='Could not compare routes right now.'}
+};
 const log=$('#log'),add=(c,t)=>{const p=document.createElement('p');p.className=c;p.textContent=t;log.append(p);log.scrollTop=log.scrollHeight;return p};
-async function ask(m){add('u',m);const w=add('a','Thinkingâ€¦');try{w.textContent=(await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:m,lat:pos.lat,lon:pos.lon})})).reply}catch(e){w.textContent=e===429?'Too many questions — please wait a minute.':e===503?'The advisor is not configured yet. Please contact the site owner.':e===502?'The advisor service is temporarily unavailable. Please try again shortly.':'Could not reach the advisor. Check your connection and try again.'}}
+async function ask(m){add('u',m);const w=add('a','Thinking…');try{w.textContent=(await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:m,lat:pos.lat,lon:pos.lon})})).reply}catch(e){w.textContent=e===429?'Too many questions — please wait a minute.':e===503?'The advisor is not configured yet. Please contact the site owner.':e===502?'The advisor service is temporarily unavailable. Please try again shortly.':'Could not reach the advisor. Check your connection and try again.'}}
 $('#f').onsubmit=e=>{e.preventDefault();ask($('#q').value);$('#q').value=''};
 document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>ask(b.dataset.q));
 const ac=()=>{const v=$('#thr')?.value||150;$('#ac').innerHTML=tok?`<label>Alert me at <b>${esc(pos.name)}</b> when AQI reaches <input id="thr" type="number" min="50" max="500" value="${v}" style="width:90px"></label> <button id="setal" class="pri">Set alert</button>`:'Log in to save places and get alerts, even when this tab is closed.'};
@@ -289,7 +328,10 @@ async function stations(){mk.forEach(m=>m.remove());mk=[];
  const s=await api(`/api/stations?lat=${pos.lat}&lon=${pos.lon}`).catch(()=>[]),n=s[0];
  $('#st').textContent=n?`Nearest station: ${n.name} · ${n.km} km · AQI ${n.aqi??'n/a'} · ${n.age_min} min old${n.stale?' (stale)':''}`:'No measured station data available here.';
  s.forEach(x=>{const e=document.createElement('div');e.className='m';e.textContent=x.stale?'old':x.aqi??'?';e.style.background=x.stale||x.level==null?'#94a3b8':COL[x.level];e.setAttribute('role','img');e.setAttribute('aria-label',`${x.name}: ${x.category??'no AQI'} measured reading`);mk.push(new maplibregl.Marker({element:e}).setLngLat([x.lon,x.lat]).addTo(map))})}
-async function loadWx(){const w=await api(`/api/weather?lat=${pos.lat}&lon=${pos.lon}`).catch(()=>null);$('#wx').textContent=w?`🌡 ${w.temperature_2m}°C · 💧 ${w.relative_humidity_2m}% · 💨 ${w.wind_speed_10m} km/h`:''}
+async function loadWx(){
+  const weather=await api('/api/weather?lat='+pos.lat+'&lon='+pos.lon).catch(()=>null);
+  $('#wx').textContent=weather?'Temperature '+weather.temperature_2m+'°C · Humidity '+weather.relative_humidity_2m+'% · Wind '+weather.wind_speed_10m+' km/h':'';
+}
 let hc,rk=[];
 async function loadHist(){const h=await api(`/api/history?lat=${pos.lat}&lon=${pos.lon}&days=30`).catch(()=>null);hc?.destroy();
  if(!h)return $('#hs').textContent='History unavailable right now.';
